@@ -99,3 +99,16 @@
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes xheaven-splash-progress {
+  from {
+    width: 6%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.animate-splash-6s {
+  animation: xheaven-splash-progress 6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

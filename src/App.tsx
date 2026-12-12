@@ -72,12 +72,12 @@ const XheavenSplash: React.FC = () => (
       />
     </div>
     <div
-      className="mt-8 w-52 h-1.5 rounded-full overflow-hidden"
+      className="mt-8 w-56 h-1.5 rounded-full overflow-hidden"
       style={{ backgroundColor: 'var(--k-surface-alt)' }}
     >
       <div
-        className="h-full w-2/3 rounded-full animate-[pulse_1s_ease-in-out_infinite]"
-        style={{ backgroundColor: 'var(--k-accent)' }}
+        className="h-full rounded-full animate-splash-6s"
+        style={{ background: 'linear-gradient(90deg, #7c3aed 0%, #a855f7 100%)' }}
       />
     </div>
     <p className="mt-3 text-xs font-mono-num" style={{ color: 'var(--k-text-muted)' }}>
@@ -397,7 +397,7 @@ const XheavenShell: React.FC = () => {
   const [pinError, setPinError] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setSplashDone(true), 1250);
+    const timer = setTimeout(() => setSplashDone(true), 6000);
     return () => clearTimeout(timer);
   }, []);
 
