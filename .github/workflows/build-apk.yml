@@ -195,8 +195,6 @@ jobs:
               exit 1
             fi
             cp "$RELEASE_APK" ../apk-output/Xheaven-release.apk
-            echo "### Xheaven Signing Fingerprints (Release Keystore)" >> "$GITHUB_STEP_SUMMARY"
-            keytool -list -v -keystore app/xheaven-release.keystore -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA256:" >> "$GITHUB_STEP_SUMMARY" || true
           else
             ./gradlew assembleDebug --no-daemon
             DEBUG_APK="$(find app/build/outputs/apk/debug -maxdepth 2 -name '*.apk' -type f | head -n 1)"
@@ -205,11 +203,81 @@ jobs:
               exit 1
             fi
             cp "$DEBUG_APK" ../apk-output/Xheaven-debug.apk
-            if [ -f "$HOME/.android/debug.keystore" ]; then
-              echo "### Xheaven Signing Fingerprints (Debug Keystore)" >> "$GITHUB_STEP_SUMMARY"
-              keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" >> "$GITHUB_STEP_SUMMARY" || true
-            fi
           fi
+
+      - name: Show APK SHA-1 & SHA-256 Fingerprints
+        run: |
+          APK_FILE="$(find apk-output -maxdepth 1 -name '*.apk' -type f | head -n 1)"
+          if [ -z "$APK_FILE" ]; then
+            echo "Error: No APK found in apk-output"
+            exit 1
+          fi
+
+          APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -n 1 || true)"
+          SIGNER_OUT=""
+          if [ -n "$APKSIGNER" ]; then
+            SIGNER_OUT="$("$APKSIGNER" verify --print-certs "$APK_FILE" 2>&1 || true)"
+          fi
+
+          node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+            const { execSync } = require("child_process");
+
+            const apkPath = process.argv[1];
+            const signerOut = process.argv[2] || "";
+            const isRelease = apkPath.includes("release");
+
+            const toColons = (hex) => hex.trim().toUpperCase().match(/.{2}/g)?.join(":") || hex;
+
+            let sha1 = "";
+            let sha256 = "";
+
+            const m1 = signerOut.match(/SHA-1 digest:\s*([0-9a-fA-F]+)/i);
+            const m256 = signerOut.match(/SHA-256 digest:\s*([0-9a-fA-F]+)/i);
+            if (m1) sha1 = toColons(m1[1]);
+            if (m256) sha256 = toColons(m256[1]);
+
+            if (!sha1 || !sha256) {
+              const ksArgs = isRelease && fs.existsSync("android/app/xheaven-release.keystore")
+                ? null
+                : fs.existsSync(`${process.env.HOME}/.android/debug.keystore`)
+                  ? `keytool -list -v -keystore "${process.env.HOME}/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android`
+                  : null;
+              if (ksArgs) {
+                try {
+                  const kt = execSync(ksArgs, { encoding: "utf8" });
+                  const k1 = kt.match(/SHA1:\s*([0-9A-Fa-f:]+)/);
+                  const k256 = kt.match(/SHA256:\s*([0-9A-Fa-f:]+)/);
+                  if (!sha1 && k1) sha1 = k1[1].toUpperCase();
+                  if (!sha256 && k256) sha256 = k256[1].toUpperCase();
+                } catch {}
+              }
+            }
+
+            const fileSha256 = crypto.createHash("sha256").update(fs.readFileSync(apkPath)).digest("hex");
+
+            console.log("========================================");
+            console.log(`APK File       : ${apkPath}`);
+            console.log(`Build Mode     : ${isRelease ? "Release" : "Debug"}`);
+            console.log(`Signing SHA-1  : ${sha1 || "(not found)"}`);
+            console.log(`Signing SHA-256: ${sha256 || "(not found)"}`);
+            console.log(`APK File SHA256: ${fileSha256}`);
+            console.log("========================================");
+
+            const summary = [
+              `### Xheaven APK Fingerprints (${isRelease ? "Release" : "Debug"})`,
+              "",
+              `- **APK File:** \`${apkPath}\``,
+              `- **Signing SHA-1:** \`${sha1 || "not found"}\``,
+              `- **Signing SHA-256:** \`${sha256 || "not found"}\``,
+              `- **APK File SHA-256:** \`${fileSha256}\``,
+              ""
+            ].join("\n");
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + "\n", "utf8");
+            }
+          ' "$APK_FILE" "$SIGNER_OUT"
 
       - name: Upload Xheaven APK Artifact
         uses: actions/upload-artifact@v4
