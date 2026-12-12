@@ -145,4 +145,27 @@ export const dirtyDozenCases: DirtyDozenCase[] = [
       ipAddress: '1.2.3.4',
     },
   },
+  {
+    id: 17,
+    name: 'Regular member spoofing authorIsOwner badge or oversized body on chapter comment',
+    collection: 'chapter_threads/ch_1/comments/c_spoof',
+    operation: 'create',
+    expected: 'PERMISSION_DENIED',
+    payload: {
+      commentId: 'c_spoof',
+      chapterKey: 'ch_1',
+      authorUid: 'userA',
+      authorName: 'Member',
+      authorIsOwner: true,
+      body: 'x'.repeat(700),
+      isSpoiler: false,
+    },
+  },
+  {
+    id: 18,
+    name: 'Non-author member attempting to delete another user chapter comment',
+    collection: 'chapter_threads/ch_1/comments/c_other',
+    operation: 'delete',
+    expected: 'PERMISSION_DENIED',
+  },
 ];

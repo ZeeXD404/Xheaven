@@ -61,18 +61,18 @@ function mapFirebaseAuthError(err: unknown): string {
 
 const XheavenSplash: React.FC = () => (
   <div
-    className="min-h-dvh flex flex-col items-center justify-center p-6 text-center select-none"
+    className="min-h-dvh flex flex-col items-center justify-center p-4 sm:p-6 text-center select-none"
     style={{ backgroundColor: 'var(--k-bg)', color: 'var(--k-text)' }}
   >
-    <div className="w-72 sm:w-80 rounded-3xl overflow-hidden bg-white px-4 py-3 shadow-2xl border border-purple-500/25 mb-6">
+    <div className="w-full max-w-[92vw] sm:max-w-lg md:max-w-xl rounded-3xl overflow-hidden bg-white px-2 py-2 shadow-2xl border border-purple-500/25 mb-6">
       <img
         src="/assets/aistudio/file_000000001bf08211bb464368ca83c415_57ab2e29.png"
         alt="Xheaven - Baca Manga, Manhwa, Manhua Berbahasa Indonesia"
-        className="w-full h-auto object-contain"
+        className="w-full h-auto object-contain scale-[1.04]"
       />
     </div>
     <div
-      className="mt-8 w-56 h-1.5 rounded-full overflow-hidden"
+      className="mt-6 w-64 sm:w-72 h-1.5 rounded-full overflow-hidden"
       style={{ backgroundColor: 'var(--k-surface-alt)' }}
     >
       <div

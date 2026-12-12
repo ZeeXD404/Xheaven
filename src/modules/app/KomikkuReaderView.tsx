@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Loader2,
   Maximize,
+  MessageSquare,
   Minimize,
   Settings,
   SlidersHorizontal,
@@ -22,6 +23,10 @@ import type {
 } from '../domain/models';
 import { useKomikku } from '../data/KomikkuStore';
 import { fetchChapterPages } from '../source-api/SourceRegistry';
+
+const LazyChapterCommentsDrawer = lazy(() =>
+  import('./ChapterCommentsDrawer').then((m) => ({ default: m.ChapterCommentsDrawer })),
+);
 
 interface KomikkuReaderViewProps {
   manga: MangaEntry;
@@ -57,6 +62,8 @@ export const KomikkuReaderView: React.FC<KomikkuReaderViewProps> = ({
   const [currentPage, setCurrentPage] = useState(0);
   const [showHud, setShowHud] = useState(true);
   const [showSettingsDrawer, setShowSettingsDrawer] = useState(false);
+  const [showCommentsDrawer, setShowCommentsDrawer] = useState(false);
+  const [commentCountHint, setCommentCountHint] = useState<number | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -75,6 +82,7 @@ export const KomikkuReaderView: React.FC<KomikkuReaderViewProps> = ({
     let active = true;
     setLoading(true);
     setErrorMsg(null);
+    setCommentCountHint(null);
 
     void fetchChapterPages(chapter, preferences.dataSaver)
       .then((res) => {
@@ -138,13 +146,26 @@ export const KomikkuReaderView: React.FC<KomikkuReaderViewProps> = ({
     }
   }, [currentPage, onChangeChapter, prevChapter]);
 
-  // Keyboard navigation
+  // Keyboard navigation (disabled while typing inside comment inputs)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const targetTag = (e.target as HTMLElement | null)?.tagName;
+      const isTyping =
+        targetTag === 'INPUT' ||
+        targetTag === 'TEXTAREA' ||
+        targetTag === 'SELECT' ||
+        Boolean((e.target as HTMLElement | null)?.isContentEditable);
+
       if (e.key === 'Escape') {
-        if (showSettingsDrawer) setShowSettingsDrawer(false);
+        if (showCommentsDrawer) setShowCommentsDrawer(false);
+        else if (showSettingsDrawer) setShowSettingsDrawer(false);
         else onClose();
-      } else if (e.key === 'ArrowRight') {
+        return;
+      }
+
+      if (isTyping || showCommentsDrawer) return;
+
+      if (e.key === 'ArrowRight') {
         if (activeMode === 'rtl') goPrevPage();
         else if (!isStripMode) goNextPage();
       } else if (e.key === 'ArrowLeft') {
@@ -159,7 +180,7 @@ export const KomikkuReaderView: React.FC<KomikkuReaderViewProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeMode, goNextPage, goPrevPage, isStripMode, onClose, showSettingsDrawer]);
+  }, [activeMode, goNextPage, goPrevPage, isStripMode, onClose, showCommentsDrawer, showSettingsDrawer]);
 
   const toggleFullscreen = async () => {
     try {
@@ -250,6 +271,22 @@ export const KomikkuReaderView: React.FC<KomikkuReaderViewProps> = ({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => {
+                setShowSettingsDrawer(false);
+                setShowCommentsDrawer((v) => !v);
+              }}
+              title="Diskusi & Komentar Bab"
+              className="h-10 px-2.5 rounded-xl hover:bg-white/10 inline-flex items-center gap-1.5 text-xs font-semibold"
+              style={{ color: showCommentsDrawer ? 'var(--k-accent)' : '#ffffff' }}
+            >
+              <MessageSquare className="w-4 h-4" />
+              {commentCountHint !== null && commentCountHint > 0 && (
+                <span className="font-mono-num text-[11px]">{commentCountHint}</span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => void toggleChapterBookmark(manga, chapter)}
               title="Bookmark bab ini"
               className="w-10 h-10 rounded-xl hover:bg-white/10 inline-flex items-center justify-center"
@@ -333,7 +370,25 @@ export const KomikkuReaderView: React.FC<KomikkuReaderViewProps> = ({
             ))}
           </div>
 
-          <div className="max-w-md mx-auto my-8 px-4 flex items-center justify-between gap-3">
+          <div className="max-w-md mx-auto mt-8 mb-3 px-4">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowSettingsDrawer(false);
+                setShowCommentsDrawer(true);
+              }}
+              className="w-full h-11 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold inline-flex items-center justify-center gap-2"
+            >
+              <MessageSquare className="w-4 h-4 text-purple-400" />
+              <span>
+                Diskusi Bab Ini
+                {commentCountHint !== null ? ` (${commentCountHint} komentar)` : ''}
+              </span>
+            </button>
+          </div>
+
+          <div className="max-w-md mx-auto mb-8 px-4 flex items-center justify-between gap-3">
             <button
               type="button"
               disabled={!prevChapter}
@@ -670,6 +725,24 @@ export const KomikkuReaderView: React.FC<KomikkuReaderViewProps> = ({
             </div>
           </aside>
         </div>
+      )}
+
+      {/* Lazy-loaded Chapter Comments Drawer */}
+      {showCommentsDrawer && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center">
+              <Loader2 className="w-6 h-6 animate-spin text-purple-400" />
+            </div>
+          }
+        >
+          <LazyChapterCommentsDrawer
+            manga={manga}
+            chapter={chapter}
+            onClose={() => setShowCommentsDrawer(false)}
+            onCountChange={(cnt) => setCommentCountHint(cnt)}
+          />
+        </Suspense>
       )}
     </div>
   );

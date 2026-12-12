@@ -251,3 +251,16 @@ export interface LiveUpdateEntry {
   publishedAt: string;
 }
 
+export interface ChapterCommentItem {
+  id: string;
+  chapterKey: string;
+  authorUid: string;
+  authorName: string;
+  authorIsOwner: boolean;
+  body: string;
+  isSpoiler: boolean;
+  replyToId?: string;
+  replyToName?: string;
+  createdAtMs: number;
+}
+

@@ -549,6 +549,123 @@
         "userAgent",
         "createdAt"
       ]
+    },
+    "ChapterThread": {
+      "title": "ChapterThread",
+      "description": "Metadata header for a chapter's public reader discussion thread (zero PII).",
+      "type": "object",
+      "properties": {
+        "chapterKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mangaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mangaTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "chapterNumber": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "commentCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "chapterKey",
+        "mangaId",
+        "mangaTitle",
+        "chapterNumber",
+        "commentCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChapterComment": {
+      "title": "ChapterComment",
+      "description": "Reader comment inside a chapter discussion thread (zero PII; authorIsOwner enforced server-side).",
+      "type": "object",
+      "properties": {
+        "commentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorIsOwner": {
+          "type": "boolean"
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "isSpoiler": {
+          "type": "boolean"
+        },
+        "replyToId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "replyToName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "commentId",
+        "chapterKey",
+        "authorUid",
+        "authorName",
+        "authorIsOwner",
+        "body",
+        "isSpoiler",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -587,6 +704,14 @@
     "/login_logs/{logId}": {
       "schema": { "$ref": "#/entities/LoginLog" },
       "description": "Immutable login audit trail with IP address and login method; readable and deletable strictly by Google owner only"
+    },
+    "/chapter_threads/{chapterKey}": {
+      "schema": { "$ref": "#/entities/ChapterThread" },
+      "description": "Chapter discussion thread metadata and comment counter"
+    },
+    "/chapter_threads/{chapterKey}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/ChapterComment" },
+      "description": "Authenticated verified-reader comments scoped to a chapter thread"
     }
   }
 }

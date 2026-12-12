@@ -23,6 +23,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isVerifiedMember() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
     function isVerifiedOwner(userId) {
       return isSignedIn()
         && request.auth.uid == userId
@@ -228,6 +232,47 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidChapterThread(data, chapterKey) {
+      return data.keys().hasAll([
+          'chapterKey', 'mangaId', 'mangaTitle', 'chapterNumber',
+          'commentCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'chapterKey', 'mangaId', 'mangaTitle', 'chapterNumber',
+          'commentCount', 'createdAt', 'updatedAt'
+        ])
+        && data.chapterKey is string && data.chapterKey == chapterKey && isValidId(data.chapterKey)
+        && data.mangaId is string && isValidId(data.mangaId)
+        && data.mangaTitle is string && data.mangaTitle.size() >= 1 && data.mangaTitle.size() <= 240
+        && data.chapterNumber is string && data.chapterNumber.size() <= 32
+        && data.commentCount is number && data.commentCount >= 0 && data.commentCount <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChapterComment(data, chapterKey, commentId) {
+      return data.keys().hasAll([
+          'commentId', 'chapterKey', 'authorUid', 'authorName',
+          'authorIsOwner', 'body', 'isSpoiler', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'commentId', 'chapterKey', 'authorUid', 'authorName',
+          'authorIsOwner', 'body', 'isSpoiler', 'replyToId', 'replyToName',
+          'createdAt', 'updatedAt'
+        ])
+        && data.commentId is string && data.commentId == commentId && isValidId(data.commentId)
+        && data.chapterKey is string && data.chapterKey == chapterKey && isValidId(data.chapterKey)
+        && data.authorUid is string && data.authorUid == request.auth.uid && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.authorIsOwner is bool && data.authorIsOwner == isAdmin()
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 600
+        && data.isSpoiler is bool
+        && (!('replyToId' in data) || (data.replyToId is string && isValidId(data.replyToId)))
+        && (!('replyToName' in data) || (data.replyToName is string && data.replyToName.size() >= 1 && data.replyToName.size() <= 60))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
     match /admin_config/{configId} {
       allow get: if isValidId(configId) && isAdmin();
@@ -263,6 +308,52 @@ service cloud.firestore {
         );
       allow update: if false;
       allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    match /chapter_threads/{chapterKey} {
+      allow get: if isValidId(chapterKey) && isVerifiedMember();
+      allow list: if false;
+      allow create: if isValidId(chapterKey)
+        && isVerifiedMember()
+        && isValidChapterThread(incoming(), chapterKey)
+        && incoming().commentCount == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(chapterKey)
+        && isVerifiedMember()
+        && isValidChapterThread(incoming(), chapterKey)
+        && incoming().chapterKey == existing().chapterKey
+        && incoming().mangaId == existing().mangaId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'updatedAt'])
+        && (
+          incoming().commentCount == existing().commentCount + 1
+          || (incoming().commentCount == existing().commentCount - 1 && existing().commentCount >= 1)
+          || isAdmin()
+        );
+      allow delete: if isValidId(chapterKey) && isAdmin();
+
+      match /comments/{commentId} {
+        allow get: if isValidId(chapterKey) && isValidId(commentId) && isVerifiedMember();
+        allow list: if isValidId(chapterKey) && isVerifiedMember();
+        allow create: if isValidId(chapterKey)
+          && isValidId(commentId)
+          && isVerifiedMember()
+          && isValidChapterComment(incoming(), chapterKey, commentId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            exists(/databases/$(database)/documents/chapter_threads/$(chapterKey))
+            || existsAfter(/databases/$(database)/documents/chapter_threads/$(chapterKey))
+          )
+          && getAfter(/databases/$(database)/documents/chapter_threads/$(chapterKey)).data.updatedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(chapterKey)
+          && isValidId(commentId)
+          && isVerifiedMember()
+          && (existing().authorUid == request.auth.uid || isAdmin());
+      }
     }
 
     match /users/{userId} {

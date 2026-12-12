@@ -9,6 +9,7 @@
 6. Immutable ownership & temporal fields (`ownerId`, `configId`, `createdAt`) cannot be altered after creation; `createdAt` and `updatedAt` must equal `request.time`.
 7. Unbounded payloads or shadow fields are rejected via `keys().hasAll(...)`, `keys().hasOnly(...)`, `.size()` bounds on every string and array, and action-scoped `affectedKeys().hasOnly(...)` on every update.
 8. No PII (`email`, `displayName`, `ipAddress`) is exposed to any user other than the owning `userId` or verified Google owner on `/login_logs`.
+9. Chapter discussion threads (`/chapter_threads/{chapterKey}`) and comments (`/chapter_threads/{chapterKey}/comments/{commentId}`) contain zero PII (`email`, `ipAddress`), require `request.auth != null && request.auth.token.email_verified == true` for reads and writes, enforce `authorUid == request.auth.uid`, enforce `authorIsOwner == isAdmin()` to prevent badge spoofing, require atomic parent thread sync (`getAfter`), and restrict comment deletion strictly to the author or verified Google owner.
 
 ## 2. The "Dirty Dozen" Payloads (Must Return PERMISSION_DENIED)
 1. Unauthenticated read or write on `/users/{userId}` or `/users/{userId}/library/{mangaId}`.
@@ -27,6 +28,8 @@
 14. Non-Google provider spoofing: Password-auth user attempting owner read/write on `/admin_config/global` or `/login_logs`.
 15. Non-owner reading or listing `/login_logs` (IP & PII leak attempt).
 16. Spoofed `login_logs` creation with mismatched `uid` or `loginMethod: 'google'` from password session or forged `createdAt`.
+17. Regular member spoofing `authorIsOwner: true` or mismatched `authorUid` on `/chapter_threads/{chapterKey}/comments/{commentId}`.
+18. Non-author regular member attempting to delete another reader's comment on `/chapter_threads/{chapterKey}/comments/{commentId}`, or writing oversized `body` (> 600 chars) without atomic parent thread sync.
 
 ## 3. Verification Runner
 See `firestore.rules.test.ts` for payload validation assertions across all collections.
