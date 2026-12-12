@@ -60,19 +60,58 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
-          IMG_CMD="$(command -v magick || command -v convert || true)"
-          if [ -f "public/pwa-512x512.png" ] && [ -n "$IMG_CMD" ]; then
-            for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
-              dens="${pair%%:*}"
-              sz="${pair##*:}"
-              fg=$((sz * 108 / 72))
-              dir="android/app/src/main/res/mipmap-$dens"
-              mkdir -p "$dir"
-              "$IMG_CMD" public/pwa-512x512.png -resize "${sz}x${sz}" "$dir/ic_launcher.png"
-              "$IMG_CMD" public/pwa-512x512.png -resize "${sz}x${sz}" "$dir/ic_launcher_round.png"
-              "$IMG_CMD" public/pwa-512x512.png -resize "${sz}x${sz}" -gravity center -background "#FFFFFF" -extent "${fg}x${fg}" "$dir/ic_launcher_foreground.png"
-            done
+          if [ ! -f "public/pwa-512x512.png" ]; then
+            echo "Error: public/pwa-512x512.png not found"
+            exit 1
           fi
+          IMG_CMD="$(command -v magick || command -v convert || true)"
+          if [ -z "$IMG_CMD" ]; then
+            sudo apt-get update && sudo apt-get install -y imagemagick
+            IMG_CMD="$(command -v magick || command -v convert || true)"
+          fi
+          if [ -z "$IMG_CMD" ]; then
+            echo "Error: ImageMagick is required to generate Android launcher icons"
+            exit 1
+          fi
+
+          # Replace adaptive icon background & remove unused default Capacitor vector foreground
+          rm -f android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml
+          mkdir -p android/app/src/main/res/values
+          cat > android/app/src/main/res/values/ic_launcher_background.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#FFFFFF</color>
+          </resources>
+          EOF
+
+          # Generate all launcher densities (legacy, round, and adaptive 108dp foreground with safe-zone padding)
+          for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+            dens="${pair%%:*}"
+            sz="${pair##*:}"
+            fg=$((sz * 108 / 48))
+            inner=$((sz * 64 / 48))
+            dir="android/app/src/main/res/mipmap-$dens"
+            mkdir -p "$dir"
+            "$IMG_CMD" public/pwa-512x512.png -resize "${sz}x${sz}" "$dir/ic_launcher.png"
+            "$IMG_CMD" public/pwa-512x512.png -resize "${sz}x${sz}" "$dir/ic_launcher_round.png"
+            "$IMG_CMD" public/pwa-512x512.png -resize "${inner}x${inner}" -gravity center -background none -extent "${fg}x${fg}" "$dir/ic_launcher_foreground.png"
+          done
+
+          # Replace default Capacitor splash screens with Xheaven icon on #121426
+          find android/app/src/main/res -type f -name 'splash.png' -delete
+          mkdir -p android/app/src/main/res/drawable-nodpi android/app/src/main/res/drawable
+          "$IMG_CMD" public/pwa-512x512.png -resize "220x220" android/app/src/main/res/drawable-nodpi/splash_logo.png
+          cat > android/app/src/main/res/drawable/splash.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item>
+                  <color android:color="#121426" />
+              </item>
+              <item>
+                  <bitmap android:gravity="center" android:src="@drawable/splash_logo" />
+              </item>
+          </layer-list>
+          EOF
 
       - name: Enable R8 / ProGuard full-mode native Android obfuscation
         run: |
