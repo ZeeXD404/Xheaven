@@ -16,10 +16,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Setup Java JDK 21
         uses: actions/setup-java@v4
@@ -30,10 +30,14 @@ jobs:
       - name: Accept Android SDK licenses
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDKMGR="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          sudo chown -R "$(id -un):$(id -gn)" "$SDK_ROOT" 2>/dev/null || sudo chmod -R a+rwX "$SDK_ROOT" 2>/dev/null || true
+          mkdir -p "$SDK_ROOT/licenses"
+          SDKMGR="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || command -v sdkmanager || true)"
           if [ -n "$SDKMGR" ]; then
             yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
           fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: |
@@ -46,6 +50,7 @@ jobs:
       - name: Build & military-grade obfuscate Xheaven web bundle
         env:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || '' }}
+          VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true'
         run: npm run build:obfuscated
 
       - name: Initialize Capacitor Android project & icons
@@ -55,52 +60,53 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
-          if [ -f "public/pwa-512x512.png" ] && command -v convert >/dev/null 2>&1; then
+          IMG_CMD="$(command -v magick || command -v convert || true)"
+          if [ -f "public/pwa-512x512.png" ] && [ -n "$IMG_CMD" ]; then
             for pair in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
               dens="${pair%%:*}"
               sz="${pair##*:}"
               fg=$((sz * 108 / 72))
               dir="android/app/src/main/res/mipmap-$dens"
               mkdir -p "$dir"
-              convert public/pwa-512x512.png -resize "${sz}x${sz}" "$dir/ic_launcher.png"
-              convert public/pwa-512x512.png -resize "${sz}x${sz}" "$dir/ic_launcher_round.png"
-              convert public/pwa-512x512.png -resize "${fg}x${fg}" "$dir/ic_launcher_foreground.png"
+              "$IMG_CMD" public/pwa-512x512.png -resize "${sz}x${sz}" "$dir/ic_launcher.png"
+              "$IMG_CMD" public/pwa-512x512.png -resize "${sz}x${sz}" "$dir/ic_launcher_round.png"
+              "$IMG_CMD" public/pwa-512x512.png -resize "${sz}x${sz}" -gravity center -background "#FFFFFF" -extent "${fg}x${fg}" "$dir/ic_launcher_foreground.png"
             done
           fi
 
       - name: Enable R8 / ProGuard full-mode native Android obfuscation
         run: |
-          cat << 'EOF' > android/app/proguard-rules.pro
-          -optimizationpasses 5
-          -repackageclasses 'o'
-          -allowaccessmodification
-          -overloadaggressively
-          -assumenosideeffects class android.util.Log {
-            public static boolean isLoggable(java.lang.String, int);
-            public static int v(...);
-            public static int d(...);
-            public static int i(...);
-          }
-
-          # Preserve Capacitor Core, Plugins, WebView JS Bridges, Firebase & Google Sign-In
-          -keep class com.getcapacitor.** { *; }
-          -keep class * extends com.getcapacitor.Plugin { *; }
-          -keepclassmembers class * {
-            @android.webkit.JavascriptInterface <methods>;
-          }
-          -keepclassmembers class * {
-            @com.getcapacitor.annotation.CapacitorPlugin <methods>;
-          }
-          -keepattributes Signature,InnerClasses,EnclosingMethod,Annotation
-          -keep class com.google.firebase.** { *; }
-          -keep class com.google.android.gms.** { *; }
-          -dontwarn com.google.errorprone.annotations.**
-          -dontwarn javax.annotation.**
-          -dontwarn org.codehaus.mojo.animal_sniffer.**
-          EOF
-
           node -e '
             const fs = require("fs");
+            const rules = [
+              "-repackageclasses \x27o\x27",
+              "-allowaccessmodification",
+              "-assumenosideeffects class android.util.Log {",
+              "  public static boolean isLoggable(java.lang.String, int);",
+              "  public static int v(...);",
+              "  public static int d(...);",
+              "  public static int i(...);",
+              "}",
+              "",
+              "# Preserve Capacitor Core, Plugins, WebView JS Bridges, Firebase & Google Sign-In",
+              "-keep class com.getcapacitor.** { *; }",
+              "-keep class * extends com.getcapacitor.Plugin { *; }",
+              "-keepclassmembers class * {",
+              "  @android.webkit.JavascriptInterface <methods>;",
+              "}",
+              "-keepclassmembers class * {",
+              "  @com.getcapacitor.annotation.CapacitorPlugin <methods>;",
+              "}",
+              "-keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*",
+              "-keep class com.google.firebase.** { *; }",
+              "-keep class com.google.android.gms.** { *; }",
+              "-dontwarn com.google.errorprone.annotations.**",
+              "-dontwarn javax.annotation.**",
+              "-dontwarn org.codehaus.mojo.animal_sniffer.**",
+              ""
+            ].join("\n");
+            fs.writeFileSync("android/app/proguard-rules.pro", rules, "utf8");
+
             const p = "android/app/build.gradle";
             let g = fs.readFileSync(p, "utf8");
             g = g.replace(/minifyEnabled\s+false/g, "minifyEnabled true");
@@ -121,7 +127,7 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            echo "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
             echo "google-services.json configured."
           else
             echo "No GOOGLE_SERVICES_JSON secret provided; continuing with Firebase Web SDK config."
@@ -138,19 +144,27 @@ jobs:
           cd android
           chmod +x gradlew
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > app/xheaven-release.keystore
-            ./gradlew assembleRelease \
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > app/xheaven-release.keystore
+            ./gradlew assembleRelease --no-daemon \
               -Pandroid.injected.signing.store.file="$(pwd)/app/xheaven-release.keystore" \
               -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
               -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
               -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
-            RELEASE_APK="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
+            RELEASE_APK="$(find app/build/outputs/apk/release -maxdepth 2 -name '*.apk' -type f | head -n 1)"
+            if [ -z "$RELEASE_APK" ]; then
+              echo "Error: No release APK generated"
+              exit 1
+            fi
             cp "$RELEASE_APK" ../apk-output/Xheaven-release.apk
             echo "### Xheaven Signing Fingerprints (Release Keystore)" >> "$GITHUB_STEP_SUMMARY"
             keytool -list -v -keystore app/xheaven-release.keystore -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA256:" >> "$GITHUB_STEP_SUMMARY" || true
           else
-            ./gradlew assembleDebug
-            DEBUG_APK="$(ls app/build/outputs/apk/debug/*.apk | head -n 1)"
+            ./gradlew assembleDebug --no-daemon
+            DEBUG_APK="$(find app/build/outputs/apk/debug -maxdepth 2 -name '*.apk' -type f | head -n 1)"
+            if [ -z "$DEBUG_APK" ]; then
+              echo "Error: No debug APK generated"
+              exit 1
+            fi
             cp "$DEBUG_APK" ../apk-output/Xheaven-debug.apk
             if [ -f "$HOME/.android/debug.keystore" ]; then
               echo "### Xheaven Signing Fingerprints (Debug Keystore)" >> "$GITHUB_STEP_SUMMARY"
