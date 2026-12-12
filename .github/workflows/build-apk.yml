@@ -27,8 +27,13 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMGR="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          if [ -n "$SDKMGR" ]; then
+            yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+          fi
 
       - name: Install dependencies
         run: |
@@ -139,12 +144,14 @@ jobs:
               -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
               -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
               -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
-            cp app/build/outputs/apk/release/*.apk ../apk-output/Xheaven-release.apk
+            RELEASE_APK="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
+            cp "$RELEASE_APK" ../apk-output/Xheaven-release.apk
             echo "### Xheaven Signing Fingerprints (Release Keystore)" >> "$GITHUB_STEP_SUMMARY"
             keytool -list -v -keystore app/xheaven-release.keystore -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | grep -E "SHA1:|SHA256:" >> "$GITHUB_STEP_SUMMARY" || true
           else
             ./gradlew assembleDebug
-            cp app/build/outputs/apk/debug/*.apk ../apk-output/Xheaven-debug.apk
+            DEBUG_APK="$(ls app/build/outputs/apk/debug/*.apk | head -n 1)"
+            cp "$DEBUG_APK" ../apk-output/Xheaven-debug.apk
             if [ -f "$HOME/.android/debug.keystore" ]; then
               echo "### Xheaven Signing Fingerprints (Debug Keystore)" >> "$GITHUB_STEP_SUMMARY"
               keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" >> "$GITHUB_STEP_SUMMARY" || true
