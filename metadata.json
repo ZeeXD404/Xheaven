@@ -1,0 +1,6 @@
+{
+  "name": "Xheaven - Baca Manhwa, Manhua, Manga Berbahasa Indonesia",
+  "description": "Xheaven — Platform baca Manhwa, Manhua, dan Manga berbahasa Indonesia dengan sumber KanekiCraynet/api-manga, API cadangan otomatis, sinkronisasi cloud, pembaca webtoon/manga lengkap, dan arsip CBZ offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

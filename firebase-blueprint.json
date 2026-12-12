@@ -1,0 +1,592 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Xheaven user profile, theme customization, and global reader/app settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "themeId": {
+          "type": "string",
+          "enum": [
+            "tachiyomi",
+            "midnight_dusk",
+            "strawberry",
+            "tako",
+            "yin_yang",
+            "lavender",
+            "cloudburst"
+          ]
+        },
+        "colorMode": {
+          "type": "string",
+          "enum": ["light", "dark", "amoled"]
+        },
+        "dynamicCoverTheme": {
+          "type": "boolean"
+        },
+        "incognitoMode": {
+          "type": "boolean"
+        },
+        "defaultReaderMode": {
+          "type": "string",
+          "enum": ["rtl", "ltr", "vertical_paged", "long_strip", "long_strip_gaps"]
+        },
+        "showHiddenCategories": {
+          "type": "boolean"
+        },
+        "nsfwEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "themeId",
+        "colorMode",
+        "dynamicCoverTheme",
+        "incognitoMode",
+        "defaultReaderMode",
+        "showHiddenCategories",
+        "nsfwEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LibraryCategory": {
+      "title": "LibraryCategory",
+      "description": "Xheaven library category with support for hidden categories and ordering.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "sortOrder", "hidden", "createdAt", "updatedAt"]
+    },
+    "LibraryManga": {
+      "title": "LibraryManga",
+      "description": "Favorited Manga, Manhwa, or Manhua entry stored in user's library.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mangaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "format": {
+          "type": "string",
+          "enum": ["manga", "manhwa", "manhua", "comic"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ongoing", "completed", "hiatus", "cancelled", "unknown"]
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "lang": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "genres": {
+          "type": "array"
+        },
+        "categoryIds": {
+          "type": "array"
+        },
+        "mergedSourceIds": {
+          "type": "array"
+        },
+        "readerModeOverride": {
+          "type": "string",
+          "enum": ["default", "rtl", "ltr", "vertical_paged", "long_strip", "long_strip_gaps"]
+        },
+        "unreadCount": {
+          "type": "number"
+        },
+        "lastChapterTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "mangaId",
+        "sourceId",
+        "title",
+        "author",
+        "format",
+        "status",
+        "coverUrl",
+        "lang",
+        "genres",
+        "categoryIds",
+        "readerModeOverride",
+        "unreadCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChapterProgress": {
+      "title": "ChapterProgress",
+      "description": "Read status, page progress, and bookmark state for a chapter.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mangaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chapterNumber": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "bookmark": {
+          "type": "boolean"
+        },
+        "lastPageRead": {
+          "type": "number"
+        },
+        "totalPages": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "mangaId",
+        "chapterId",
+        "chapterNumber",
+        "read",
+        "bookmark",
+        "lastPageRead",
+        "totalPages",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReadingHistory": {
+      "title": "ReadingHistory",
+      "description": "Deduplicated reading history entry for Xheaven History tab.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mangaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "mangaTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "chapterId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "chapterLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "readCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "mangaId",
+        "sourceId",
+        "mangaTitle",
+        "coverUrl",
+        "chapterId",
+        "chapterLabel",
+        "readCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrackerEntry": {
+      "title": "TrackerEntry",
+      "description": "2-way tracking sync state for AniList, MyAnimeList, Kitsu, or MangaUpdates.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mangaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serviceId": {
+          "type": "string",
+          "enum": ["anilist", "myanimelist", "kitsu", "mangaupdates"]
+        },
+        "remoteId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "remoteTitle": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["reading", "completed", "on_hold", "dropped", "plan_to_read"]
+        },
+        "lastChapterRead": {
+          "type": "number"
+        },
+        "totalChapters": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "mangaId",
+        "serviceId",
+        "remoteId",
+        "remoteTitle",
+        "status",
+        "lastChapterRead",
+        "totalChapters",
+        "score",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BrowseFeed": {
+      "title": "BrowseFeed",
+      "description": "Saved Indonesian multi-source feed or saved search chip.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "sourceName": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "feedType": {
+          "type": "string",
+          "enum": ["popular", "latest", "saved_search"]
+        },
+        "query": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "sourceId", "sourceName", "feedType", "query", "createdAt", "updatedAt"]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Owner-only Xheaven configuration for KanekiCraynet/api-manga provider, backup failover, and featured announcements.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "primaryProvider": {
+          "type": "string",
+          "enum": ["komikindo", "komikcast", "shinigami", "aquareader", "mangadex_id"]
+        },
+        "customApiMangaUrl": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "backupApiEnabled": {
+          "type": "boolean"
+        },
+        "announcement": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "featuredTopIds": {
+          "type": "array"
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "configId",
+        "primaryProvider",
+        "customApiMangaUrl",
+        "backupApiEnabled",
+        "announcement",
+        "featuredTopIds",
+        "updatedByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LoginLog": {
+      "title": "LoginLog",
+      "description": "Immutable member login audit record capturing user identity, login method, and server-verified IP address. Readable only by verified Google owner.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "loginMethod": {
+          "type": "string",
+          "enum": ["google", "email"]
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "ipAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "deviceLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "userAgent": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "logId",
+        "uid",
+        "email",
+        "displayName",
+        "loginMethod",
+        "emailVerified",
+        "ipAddress",
+        "deviceLabel",
+        "userAgent",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and Xheaven global settings"
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/LibraryCategory" },
+      "description": "User library categories including hidden categories"
+    },
+    "/users/{userId}/library/{mangaId}": {
+      "schema": { "$ref": "#/entities/LibraryManga" },
+      "description": "User favorited manga, manhua, and manhwa library entries"
+    },
+    "/users/{userId}/chapters/{chapterDocId}": {
+      "schema": { "$ref": "#/entities/ChapterProgress" },
+      "description": "Per-chapter read status, page progress, and bookmarks"
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/ReadingHistory" },
+      "description": "Deduplicated reading history records"
+    },
+    "/users/{userId}/trackers/{trackerDocId}": {
+      "schema": { "$ref": "#/entities/TrackerEntry" },
+      "description": "2-way tracking entries for AniList, MAL, Kitsu, MangaUpdates"
+    },
+    "/users/{userId}/feeds/{feedId}": {
+      "schema": { "$ref": "#/entities/BrowseFeed" },
+      "description": "Saved multi-source browse feeds and saved search chips"
+    },
+    "/admin_config/{configId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Strict Google-owner-only Xheaven configuration (meowchii.tryhackme@gmail.com via google.com only)"
+    },
+    "/login_logs/{logId}": {
+      "schema": { "$ref": "#/entities/LoginLog" },
+      "description": "Immutable login audit trail with IP address and login method; readable and deletable strictly by Google owner only"
+    }
+  }
+}
