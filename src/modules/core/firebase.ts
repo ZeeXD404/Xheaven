@@ -33,7 +33,6 @@ function createFirestoreClient(): Firestore {
     return initializeFirestore(
       app,
       {
-        experimentalForceLongPolling: true,
         localCache: persistentLocalCache({
           tabManager: persistentMultipleTabManager(),
         }),
@@ -41,17 +40,7 @@ function createFirestoreClient(): Firestore {
       firebaseConfig.firestoreDatabaseId,
     );
   } catch {
-    try {
-      return initializeFirestore(
-        app,
-        {
-          experimentalForceLongPolling: true,
-        },
-        firebaseConfig.firestoreDatabaseId,
-      );
-    } catch {
-      return getFirestore(app, firebaseConfig.firestoreDatabaseId);
-    }
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
   }
 }
 
@@ -110,41 +99,24 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-function isTransientFirestoreError(error: unknown): boolean {
-  const msg = error instanceof Error ? error.message : String(error);
-  return (
-    msg.includes('the client is offline') ||
-    msg.includes('unavailable') ||
-    msg.includes('Could not reach')
-  );
-}
 
-export async function testConnection(): Promise<boolean> {
+export async function testConnection(): Promise<void> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return false;
+    return;
   }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
-    return true;
   } catch (error) {
-    if (isTransientFirestoreError(error)) {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      try {
-        await getDocFromServer(doc(db, 'test', 'connection'));
-        return true;
-      } catch (retryError) {
-        if (retryError instanceof Error && retryError.message.includes('the client is offline')) {
-          console.warn('Firestore sedang dalam mode offline; akan tersambung otomatis saat jaringan pulih.');
-        }
-        return false;
-      }
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
     }
-    return true;
   }
 }
 
 if (typeof window !== 'undefined') {
-  void testConnection();
+  setTimeout(() => {
+    void testConnection();
+  }, 1500);
   window.addEventListener('online', () => {
     void testConnection();
   });

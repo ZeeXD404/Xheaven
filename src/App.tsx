@@ -54,7 +54,10 @@ function mapFirebaseAuthError(err: unknown): string {
     return 'Jendela login Google ditutup sebelum selesai.';
   }
   if (msg.includes('auth/unauthorized-domain')) {
-    return 'Domain ini belum diotorisasi di Firebase Authentication.';
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    return host
+      ? `Domain "${host}" belum diotorisasi di Firebase Authentication. Buka Firebase Console > Authentication > Settings > Authorized domains dan tambahkan "${host}".`
+      : 'Domain ini belum diotorisasi di Firebase Authentication. Buka Firebase Console > Authentication > Settings > Authorized domains.';
   }
   return msg || 'Terjadi kendala saat masuk.';
 }

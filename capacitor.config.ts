@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.xheaven.reader',
+  appId: 'com.winterr.xheaven',
   appName: 'Xheaven',
   webDir: 'dist',
   server: {
